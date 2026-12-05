@@ -412,6 +412,77 @@
       text-align: center;
     }
     .toast-banner.show { display: block; }
+    /* === OSA 1: TOPELTIKOONIDE KAITSE JA KAARTIDE KUJUNDUS === */
+.nav-tab img + img,
+.game-tab img + img,
+.tab-btn img + img,
+.icon-badge-dup {
+  display: none !important;
+}
+
+.p2s-story-box {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 14px;
+  padding: 14px;
+  margin-top: 8px;
+}
+
+.p2s-story-box h3 {
+  margin: 0 0 10px 0;
+  font-size: 1.1rem;
+}
+
+.p2s-story-line {
+  margin: 0 0 10px 0;
+  line-height: 1.65;
+}
+
+.p2s-word-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.4);
+  background: #fef3c7;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.p2s-animal-card {
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.p2s-animal-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.p2s-animal-lang {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(15, 23, 42, 0.15);
+}
+
+.p2s-animal-lang-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.75;
+  margin-bottom: 3px;
+}
+
+.p2s-animal-fact {
+  margin: 4px 0 0 0;
+  font-size: 0.92rem;
+}
+
   </style>
 </head>
 <body>
@@ -910,6 +981,310 @@ const firebaseConfig = {
   messagingSenderId: "766316735493",
   appId: "1:766316735493:web:c0fd477214c11cf5e5006c"
 };
+      /* === OSA 2: PAYPAL KEELELUKUSTUS, LOOD JA ANIMALS STREAKI AUHIND === */
+
+function p2sHasPaidLanguageAccess() {
+  return Boolean(
+    (typeof state !== "undefined" && (state.isSupporter || state.paidLangUnlock || state.paypalUnlocked))
+  );
+}
+
+function p2sSelectForeignLanguage(newLang) {
+  if (typeof state === "undefined" || !newLang || newLang === state.targetLang) return;
+
+  if (!p2sHasPaidLanguageAccess()) {
+    state.pendingTargetLang = newLang;
+    if (typeof saveState === "function") saveState();
+
+    const paypalTrigger =
+      document.getElementById("btnPaypal") ||
+      document.querySelector("[data-paypal-open]") ||
+      document.querySelector("#paypalModal");
+
+    if (paypalTrigger && typeof paypalTrigger.click === "function" && paypalTrigger.id !== "paypalModal") {
+      paypalTrigger.click();
+    } else if (paypalTrigger) {
+      paypalTrigger.classList.remove("hidden");
+    }
+
+    if (typeof showToast === "function") {
+      showToast("Võõrkeele vahetamiseks tee esmalt PayPali kaudu makse/toetus.");
+    }
+    return;
+  }
+
+  state.targetLang = newLang;
+  if (typeof saveState === "function") saveState();
+  if (typeof syncScreenVisibility === "function") syncScreenVisibility();
+  if (typeof updateAllTranslations === "function") updateAllTranslations();
+}
+
+function p2sConfirmPaypalUnlock() {
+  if (typeof state === "undefined") return;
+  state.paidLangUnlock = true;
+  state.isSupporter = true;
+  if (state.pendingTargetLang) {
+    state.targetLang = state.pendingTargetLang;
+    state.pendingTargetLang = null;
+  }
+  if (typeof saveState === "function") saveState();
+  if (typeof syncScreenVisibility === "function") syncScreenVisibility();
+  if (typeof updateAllTranslations === "function") updateAllTranslations();
+  if (typeof showToast === "function") {
+    showToast("PayPal kinnitatud — võõrkeele vahetus on avatud!");
+  }
+}
+
+const P2S_STORIES = [
+  {
+    id: "field_and_sun",
+    title: {
+      et: "Päikeseline päev väljakul",
+      en: "A Sunny Day on the Field",
+      uk: "Сонячний день на полі"
+    },
+    lines: [
+      {
+        before: "Varahommikul paistis soe ",
+        word: "sun",
+        meaning: { et: "päike", en: "sun", uk: "сонце" },
+        after: " ja me otsustasime koos sõbraga enne päevaseid toimetusi väljakul kokku saada."
+      },
+      {
+        before: "Harjutasime täpset söötu ja liikumist, et lüüa ilus ",
+        word: "goal",
+        meaning: { et: "värav", en: "goal", uk: "гол" },
+        after: " ning hoida head hoogu kogu harjutuse vältel."
+      },
+      {
+        before: "Tõeline ",
+        word: "friend",
+        meaning: { et: "sõber", en: "friend", uk: "друг" },
+        after: " julgustab ka siis, kui tempo läheb kiireks ja vaja on ühist pingutust."
+      }
+    ]
+  }
+];
+
+function p2sRenderStory(containerEl, storyObj) {
+  if (!containerEl) return;
+  const story = storyObj || P2S_STORIES[0];
+  const sLang = (typeof state !== "undefined" && state.studyLang) || "et";
+  const tLang = (typeof state !== "undefined" && state.targetLang) || "en";
+  const safeEscape = typeof escapeHtml === "function"
+    ? escapeHtml
+    : (v) => String(v || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const titleText = (story.title && (story.title[sLang] || story.title.en || story.title.et)) || "";
+  const linesHtml = (story.lines || []).map((item) => {
+    const meaningText = (item.meaning && (item.meaning[sLang] || item.meaning.en || item.meaning.et)) || "";
+    const speakAttr = typeof speakWord === "function"
+      ? `onclick="speakWord('${safeEscape(item.word)}', '${safeEscape(tLang)}')"`
+      : "";
+    return `
+      <p class="p2s-story-line">
+        <span>${safeEscape(item.before)}</span>
+        <button type="button" class="p2s-word-chip" ${speakAttr}>
+          <strong>${safeEscape(item.word)}</strong>
+          <em>(${safeEscape(meaningText)})</em>
+          <span>🔊</span>
+        </button>
+        <span>${safeEscape(item.after)}</span>
+      </p>
+    `;
+  }).join("");
+
+  containerEl.innerHTML = `
+    <div class="p2s-story-box">
+      <h3>${safeEscape(titleText)}</h3>
+      ${linesHtml}
+    </div>
+  `;
+}
+
+const P2S_WILDLIFE_CARDS = [
+  {
+    id: "barn_owl",
+    name: { et: "Loorkakk", en: "Barn Owl", uk: "Сипуха" },
+    intro: {
+      et: "Vaikse lennuga öölind, kellel on heledam südamekujuline nägu.",
+      en: "A silent-flying night bird with a light heart-shaped face.",
+      uk: "Тихий нічний птах зі світлим серцеподібним обличчям."
+    },
+    fact: {
+      et: "Loorkaku sulgede peened servad summutavad õhuvoolu nii, et saakloom ei kuule tema lähenemist.",
+      en: "The fringed edges of a barn owl's feathers muffle airflow so prey barely hears it coming.",
+      uk: "Торочкуваті краї пір'я сипухи приглушують потік повітря, тож здобич майже не чує її."
+    }
+  },
+  {
+    id: "arctic_tern",
+    name: { et: "Randtiir", en: "Arctic Tern", uk: "Крячок полярний" },
+    intro: {
+      et: "Vastupidav rändlind, kes rändab hooajati põhja- ja lõunapoolkera vahel.",
+      en: "A tireless migratory bird traveling seasonally between polar regions.",
+      uk: "Витривалий перелітний птах, який щороку долає далекі маршрути."
+    },
+    fact: {
+      et: "Randtiir näeb oma elu jooksul rohkem päevavalgust kui ükski teine teadaolev loom.",
+      en: "An arctic tern experiences more daylight over its lifetime than almost any other animal.",
+      uk: "Полярний крячок бачить за життя більше денного світла, ніж будь-яка інша істота."
+    }
+  },
+  {
+    id: "sea_otter",
+    name: { et: "Merisaarmas", en: "Sea Otter", uk: "Калан" },
+    intro: {
+      et: "Veelise eluviisiga loom, kes hõljub sageli selili veepinnal.",
+      en: "An aquatic mammal that often floats on its back on the water.",
+      uk: "Водний ссавець, який часто відпочиває на спині на поверхні води."
+    },
+    fact: {
+      et: "Merisaarmal on erakordselt tihe karvkate, mis hoiab soojust ilma paksu rasvakihita.",
+      en: "Sea otters have extraordinarily dense fur that traps warmth without a thick blubber layer.",
+      uk: "Калан має надзвичайно густе хутро, яке утримує тепло без товстого шару жиру."
+    }
+  },
+  {
+    id: "red_panda",
+    name: { et: "Punane panda", en: "Red Panda", uk: "Мала панда" },
+    intro: {
+      et: "Puudel roniv loom, keda iseloomustab kohev triibuline saba.",
+      en: "A tree-climbing mammal known for its bushy ringed tail.",
+      uk: "Деревний ссавець, відомий своїм пухнастим смугастим хвостом."
+    },
+    fact: {
+      et: "Punase panda randmeluu on kasvanud 'vale pöidla' sarnaseks abivahendiks okste haaramiseks.",
+      en: "A red panda has an enlarged wrist bone acting like a 'false thumb' to grip branches.",
+      uk: "У малої панди видозмінена зап'ясткова кістка діє як «несправжній великий палець»."
+    }
+  }
+];
+
+function p2sEnsureAnimalsPocket() {
+  if (typeof state === "undefined") return;
+  if (!Array.isArray(state.animals)) state.animals = [];
+  if (!Array.isArray(state.claimedStreakWeeks)) state.claimedStreakWeeks = [];
+}
+
+function p2sCheckWeeklyStreakAnimalReward() {
+  if (typeof state === "undefined") return null;
+  p2sEnsureAnimalsPocket();
+
+  const streakNum = Number(state.streak || 0);
+  const completedWeeks = Math.floor(streakNum / 7);
+  if (completedWeeks < 1 || state.claimedStreakWeeks.includes(completedWeeks)) {
+    return null;
+  }
+
+  const sLang = state.studyLang || "et";
+  const tLang = state.targetLang || "en";
+  const ownedIds = new Set(state.animals.map((item) => item.id));
+  const freshPool = P2S_WILDLIFE_CARDS.filter((item) => !ownedIds.has(item.id));
+  const pool = freshPool.length > 0 ? freshPool : P2S_WILDLIFE_CARDS;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+
+  const card = {
+    id: pick.id,
+    week: completedWeeks,
+    unlockedAt: Date.now(),
+    studyLang: sLang,
+    targetLang: tLang,
+    study: {
+      name: pick.name[sLang] || pick.name.et,
+      intro: pick.intro[sLang] || pick.intro.et,
+      fact: pick.fact[sLang] || pick.fact.et
+    },
+    target: {
+      name: pick.name[tLang] || pick.name.en,
+      intro: pick.intro[tLang] || pick.intro.en,
+      fact: pick.fact[tLang] || pick.fact.en
+    }
+  };
+
+  state.animals.push(card);
+  state.claimedStreakWeeks.push(completedWeeks);
+  if (typeof saveState === "function") saveState();
+  if (typeof showToast === "function") {
+    showToast(`7-päevase streaki kaart: ${card.study.name} / ${card.target.name} (tasku: animals)`);
+  }
+  return card;
+}
+
+function p2sRenderAnimalsPocket(containerEl) {
+  if (!containerEl || typeof state === "undefined") return;
+  p2sEnsureAnimalsPocket();
+  const safeEscape = typeof escapeHtml === "function"
+    ? escapeHtml
+    : (v) => String(v || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  if (state.animals.length === 0) {
+    containerEl.innerHTML = `<p>Tasku <strong>animals</strong> on hetkel tühi. Täida 7-päevane streak, et saada esimene looma- või linnukaart.</p>`;
+    return;
+  }
+
+  containerEl.innerHTML = state.animals.map((card) => `
+    <div class="p2s-animal-card">
+      <div class="p2s-animal-title">${safeEscape(card.study.name)} • ${safeEscape(card.target.name)}</div>
+      <div class="p2s-animal-lang">
+        <div class="p2s-animal-lang-tag">Õppekeel (${safeEscape((card.studyLang || "").toUpperCase())})</div>
+        <div>${safeEscape(card.study.intro)}</div>
+        <p class="p2s-animal-fact"><strong>Vähe tuntud fakt:</strong> ${safeEscape(card.study.fact)}</p>
+      </div>
+      <div class="p2s-animal-lang">
+        <div class="p2s-animal-lang-tag">Võõrkeel (${safeEscape((card.targetLang || "").toUpperCase())})</div>
+        <div>${safeEscape(card.target.intro)}</div>
+        <p class="p2s-animal-fact"><strong>Little-known fact:</strong> ${safeEscape(card.target.fact)}</p>
+      </div>
+    </div>
+  `).join("");
+}
+/* === OSA 3: MÄNGUREGISTER JA KÄIVITUSÜHENDUS === */
+
+const P2S_GAMES = {
+  story: {
+    id: "story",
+    name: "Lood",
+    render: (el) => p2sRenderStory(el, P2S_STORIES[0])
+  },
+  animals: {
+    id: "animals",
+    name: "animals",
+    render: (el) => p2sRenderAnimalsPocket(el)
+  }
+};
+
+function p2sRegisterGame(gameConfig) {
+  if (!gameConfig || !gameConfig.id || typeof gameConfig.render !== "function") return false;
+  P2S_GAMES[gameConfig.id] = {
+    id: gameConfig.id,
+    name: gameConfig.name || gameConfig.id,
+    render: gameConfig.render
+  };
+  return true;
+}
+
+function p2sOpenGame(gameId, containerEl) {
+  const game = P2S_GAMES[gameId];
+  if (!game || !containerEl) return false;
+  game.render(containerEl);
+  return true;
+}
+
+// Kontrolli streaki auhinda lehe käivitamisel ning kui state.streak muutub
+if (typeof window !== "undefined") {
+  window.addEventListener("DOMContentLoaded", () => {
+    if (typeof state !== "undefined") {
+      p2sEnsureAnimalsPocket();
+      p2sCheckWeeklyStreakAnimalReward();
+    }
+    const animalsContainer = document.getElementById("animalsPocketBox") || document.getElementById("animalsList");
+    if (animalsContainer) {
+      p2sRenderAnimalsPocket(animalsContainer);
+    }
+  });
+}
+
       function escapeHtml(str) {
         return String(str || "")
           .replace(/&/g, "&amp;")
